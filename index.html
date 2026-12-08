@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>國語語音 試聽頁</title>
+<style>
+body{margin:0;font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;background:#fffaf0;color:#2b2b2b;font-size:18px}
+header{background:#e07a2f;color:#fff;padding:16px 20px}h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:15px;opacity:.9}
+main{max-width:900px;margin:0 auto;padding:12px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}
+td{border-bottom:1px solid #ead9c4;padding:10px 8px;vertical-align:top}
+.n{font-family:monospace;font-size:14px;color:#666;width:110px;word-break:break-all}
+.t{font-size:22px;line-height:2.1}.m{color:#c0392b;font-weight:700}rt{font-size:12px;color:#c0392b}
+audio{width:100%;max-width:420px;margin-top:4px}
+</style></head><body>
+<header><h1>國語語音 試聽頁</h1><p>共 3 句。紅色字是有指定讀音的破音字，上面是注音。聲音：cmn-TW-Wavenet-A，語速：0.9</p></header>
+<main>
+<div class="bar"><label>播放速度：<select id="spd"><option>0.6</option><option>0.75</option><option selected>1</option><option>1.25</option></select></label></div>
+<table>
+<tr><td class="n">test01</td><td><div class="t">我們來<ruby class="m">量<rt>ㄌㄧㄤˊ</rt></ruby><ruby class="m">長<rt>ㄔㄤˊ</rt></ruby>度，用尺<ruby class="m">量<rt>ㄌㄧㄤˊ</rt></ruby>一<ruby class="m">量<rt>ㄌㄧㄤˊ</rt></ruby>。</div><audio controls preload="none" src="audio/test01.mp3"></audio></td></tr>
+<tr><td class="n">test02</td><td><div class="t">5個5個<ruby class="m">數<rt>ㄕㄨˇ</rt></ruby>，一共是多少？</div><audio controls preload="none" src="audio/test02.mp3"></audio></td></tr>
+<tr><td class="n">test03</td><td><div class="t">一粥一飯，<ruby class="m">當<rt>ㄉㄤ</rt></ruby>思來<ruby class="m">處<rt>ㄔㄨˋ</rt></ruby>不易。</div><audio controls preload="none" src="audio/test03.mp3"></audio></td></tr>
+</table>
+</main>
+<script>
+document.getElementById('spd').onchange=function(){var v=parseFloat(this.value);document.querySelectorAll('audio').forEach(function(a){a.playbackRate=v;a.defaultPlaybackRate=v;});};
+document.addEventListener('play',function(e){document.querySelectorAll('audio').forEach(function(a){if(a!==e.target)a.pause();});e.target.playbackRate=parseFloat(document.getElementById('spd').value);},true);
+</script>
+</body></html>
