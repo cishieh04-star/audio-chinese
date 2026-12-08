@@ -7,6 +7,7 @@ on:
       - '題目.txt'
       - '破音字規則.txt'
       - '設定.txt'
+      - '題目/**'
       - '.github/tts/**'
       - '.github/workflows/tts.yml'
   workflow_dispatch:

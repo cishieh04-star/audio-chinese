@@ -39,33 +39,54 @@ if (custom.errors.length) fail('破音字規則.txt 有錯：\n' + custom.errors
 const rules = [...custom.rules, ...BUILTIN_RULES];
 
 // ---- 題目 ----
+// 1) 題目.txt：一行「檔名|文字」，沒寫檔名就自動編號 q001…
+// 2) 題目/<資料夾>.txt：整課的句子放這裡，音檔存到 audio/<資料夾>/。
+//    沒寫檔名時，用跟遊戲一樣的方式（GV.key）從文字算出檔名，遊戲就能直接找到。
+function gameKey(s) {
+  let x = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 0x01000193) >>> 0; }
+  return ('0000000' + x.toString(16)).slice(-8);
+}
 const items = [];
 const seen = new Set();
-let auto = 0;
 const errors = [];
-readText('題目.txt').split('\n').forEach((line, i) => {
-  const t = line.trim();
-  if (!t || t.startsWith('#')) return;
-  let name, text;
-  const bar = t.search(/[|｜]/);
-  if (bar > 0) {
-    name = t.slice(0, bar).trim();
-    text = t.slice(bar + 1).trim();
-  } else {
-    auto++;
-    name = 'q' + String(auto).padStart(3, '0');
-    text = t;
-  }
-  name = name.replace(/\.mp3$/i, '').replace(/\\/g, '/');
-  if (!/^[\w\-一-鿿]+(\/[\w\-一-鿿]+)*$/.test(name)) {
-    errors.push(`第 ${i + 1} 行的檔名「${name}」只能用英文、數字、中文、- 和 _（資料夾用 / 分隔）`);
-    return;
-  }
-  if (!text) { errors.push(`第 ${i + 1} 行「${name}」沒有文字`); return; }
-  if (seen.has(name)) { errors.push(`第 ${i + 1} 行的檔名「${name}」重複了`); return; }
-  seen.add(name);
-  items.push({ name, text, ssml: buildSSML(text, rules), ann: annotate(text, rules) });
-});
+const NAME_RE = /^[\w\-\u4e00-\u9fff]+(\/[\w\-\u4e00-\u9fff]+)*$/;
+function readLines(fileLabel, content, folder) {
+  let auto = 0;
+  content.split('\n').forEach((line, i) => {
+    const raw = line.replace(/\r$/, '');
+    if (!raw.trim() || raw.trim().startsWith('#')) return;
+    let name, text;
+    const bar = raw.search(/[|｜]/);
+    if (bar > 0) {
+      name = raw.slice(0, bar).trim();
+      text = raw.slice(bar + 1).trim();
+    } else if (folder) {
+      text = raw.trim();
+      name = gameKey(text);
+    } else {
+      auto++;
+      text = raw.trim();
+      name = 'q' + String(auto).padStart(3, '0');
+    }
+    name = name.replace(/\.mp3$/i, '').replace(/\\/g, '/');
+    if (folder) name = folder + '/' + name;
+    if (!NAME_RE.test(name)) { errors.push(`${fileLabel} 第 ${i + 1} 行的檔名「${name}」只能用英文、數字、中文、- 和 _（資料夾用 / 分隔）`); return; }
+    if (!text) { errors.push(`${fileLabel} 第 ${i + 1} 行「${name}」沒有文字`); return; }
+    if (seen.has(name)) return; // 同一句出現兩次，只錄一次
+    seen.add(name);
+    items.push({ name, text, folder: folder || '', ssml: buildSSML(text, rules), ann: annotate(text, rules) });
+  });
+}
+readLines('題目.txt', readText('題目.txt'), '');
+const QDIR = path.join(ROOT, '題目');
+if (fs.existsSync(QDIR)) {
+  fs.readdirSync(QDIR).filter(f => f.endsWith('.txt')).sort().forEach(f => {
+    const folder = f.replace(/\.txt$/, '');
+    if (!NAME_RE.test(folder)) { errors.push(`題目資料夾裡的檔名「${f}」只能用英文、數字、中文、- 和 _`); return; }
+    readLines('題目/' + f, fs.readFileSync(path.join(QDIR, f), 'utf8').replace(/^\uFEFF/, ''), folder);
+  });
+}
 if (errors.length) fail('題目.txt 有錯：\n' + errors.join('\n'));
 
 // ---- 產生音檔 ----
@@ -159,6 +180,17 @@ document.addEventListener('play',function(e){document.querySelectorAll('audio').
   removed.forEach(n => delete manifest[n]);
 
   fs.writeFileSync(MANIFEST, JSON.stringify(manifest, null, 1) + '\n');
+
+  // 每個資料夾一份 manifest.json（遊戲用來知道哪些句子有錄好的聲音）
+  const folders = {};
+  items.forEach(it => {
+    if (!it.folder || !manifest[it.name]) return;
+    (folders[it.folder] = folders[it.folder] || []).push(it.name.slice(it.folder.length + 1));
+  });
+  Object.entries(folders).forEach(([f, keys]) => {
+    fs.mkdirSync(path.join(AUDIO_DIR, f), { recursive: true });
+    fs.writeFileSync(path.join(AUDIO_DIR, f, 'manifest.json'), JSON.stringify({ voice, rate, keys }) + '\n');
+  });
   fs.writeFileSync(path.join(ROOT, 'index.html'), buildIndex(items));
 
   console.log(`\n新產生 ${made} 個，沒變動沿用 ${kept} 個。`);
