@@ -155,25 +155,35 @@ document.addEventListener('play',function(e){document.querySelectorAll('audio').
   let manifest = {};
   try { manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8')); } catch (e) {}
 
-  let made = 0, kept = 0;
+  let made = 0, kept = 0, stopAll = false;
   const failures = [];
+  const todo = [];
   for (const it of items) {
     const hash = crypto.createHash('sha1').update(JSON.stringify([voice, rate, it.ssml])).digest('hex').slice(0, 12);
     const file = path.join(AUDIO_DIR, it.name + '.mp3');
     if (manifest[it.name] && manifest[it.name].hash === hash && fs.existsSync(file)) { kept++; continue; }
-    try {
-      const buf = await synth(it.ssml);
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, buf);
-      manifest[it.name] = { hash, text: it.text };
-      made++;
-      console.log(`✓ ${it.name}.mp3  ${it.text}`);
-    } catch (e) {
-      failures.push(`${it.name}：${e.message}`);
-      console.error(`✗ ${it.name}：${e.message}`);
-      if (/40[03]/.test(e.message)) break; // 金鑰或權限問題，後面也會失敗
+    todo.push({ it, hash, file });
+  }
+  console.log(`要錄 ${todo.length} 句，沿用 ${kept} 句。`);
+  let next = 0;
+  async function worker() {
+    while (!stopAll && next < todo.length) {
+      const { it, hash, file } = todo[next++];
+      try {
+        const buf = await synth(it.ssml);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, buf);
+        manifest[it.name] = { hash, text: it.text };
+        made++;
+        if (made % 100 === 0) console.log(`…已錄 ${made} / ${todo.length}`);
+      } catch (e) {
+        failures.push(`${it.name}：${e.message}`);
+        console.error(`✗ ${it.name}：${e.message}`);
+        if (/（40[03]）/.test(e.message)) stopAll = true; // 金鑰或權限問題，後面也會失敗
+      }
     }
   }
+  await Promise.all(Array.from({ length: 6 }, worker));
 
   // 題目.txt 裡已經刪掉的句子，從清單移除（mp3 檔保留，避免遊戲還在用）
   const removed = Object.keys(manifest).filter(n => !seen.has(n));
