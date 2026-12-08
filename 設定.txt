@@ -1,0 +1,4 @@
+# 聲音可用：cmn-TW-Wavenet-A、cmn-TW-Wavenet-B、cmn-TW-Wavenet-C、cmn-TW-Standard-A、cmn-TW-Standard-B、cmn-TW-Standard-C
+# 換聲音或語速後，所有句子都會重新產生
+聲音 = cmn-TW-Wavenet-A
+語速 = 0.9
