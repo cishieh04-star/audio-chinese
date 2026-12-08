@@ -96,14 +96,14 @@ async function synth(ssml) {
     voice: { languageCode: voice.split('-').slice(0, 2).join('-'), name: voice },
     audioConfig: { audioEncoding: 'MP3', speakingRate: rate },
   };
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= 6; attempt++) {
     const res = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key=' + encodeURIComponent(KEY), {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok) return Buffer.from(data.audioContent, 'base64');
     const msg = (data.error && data.error.message) || res.statusText;
-    if (res.status === 429 || res.status >= 500) { await new Promise(r => setTimeout(r, 3000 * attempt)); continue; }
+    if (res.status === 429 || res.status >= 500) { await new Promise(r => setTimeout(r, 5000 * attempt)); continue; }
     throw new Error(`Google 回覆錯誤（${res.status}）：${msg}`);
   }
   throw new Error('Google 一直忙線，請稍後再按一次重新執行。');
